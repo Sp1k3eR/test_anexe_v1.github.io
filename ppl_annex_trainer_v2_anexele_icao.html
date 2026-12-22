@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="ro" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PPL Annex Trainer v2 — Anexele ICAO</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            efis: {
+              bg: '#070c16',
+              panel: '#0d1626',
+              card: '#121e33',
+              border: '#1e3152',
+              amber: '#f59e0b',
+              sky: '#38bdf8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Subtle EFIS radar grid background */
+    .efis-grid-dark {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 55%),
+        linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+    .efis-grid-light {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(2, 132, 199, 0.08), transparent 55%),
+        linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+    /* Flashcard 3D flip support */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 efis-grid-dark font-sans antialiased transition-colors duration-200 selection:bg-amber-500/30 selection:text-amber-200">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top EFIS Header -->
+    <header class="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md transition-colors">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Brand -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-amber-500/20 border border-sky-400/40 flex items-center justify-center shadow-inner">
+              <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">PPL Annex Trainer</h1>
+                <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">ICAO EASA</span>
+              </div>
+              <p class="text-xs text-slate-400">Antrenament rapid pentru Anexele ICAO la examenul PPL</p>
+            </div>
+          </div>
+
+          <!-- Telemetry Stats: Mastery, Streak, XP, PAIR, Theme, Reset -->
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <!-- Mastery Bar -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-2.5 min-w-[145px]">
+              <div class="flex-1">
+                <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                  <span class="text-slate-400">MASTERY</span>
+                  <span id="header-mastery-pct" class="text-sky-400 font-bold">0%</span>
+                </div>
+                <div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div id="header-mastery-bar" class="h-full rounded-full bg-gradient-to-r from-sky-400 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Streak -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-1.5" title="Serie de răspunsuri corecte">
+              <span class="text-amber-400 text-sm">🔥</span>
+              <span class="text-[11px] font-mono text-slate-400 hidden md:inline">STREAK</span>
+              <span id="header-streak" class="text-sm font-mono font-bold text-amber-300">0</span>
+            </div>
+
+            <!-- XP -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-1.5" title="Puncte de experiență">
+              <span class="text-sky-400 text-xs font-mono font-bold">XP</span>
+              <span id="header-xp" class="text-sm font-mono font-bold text-sky-300">0</span>
+            </div>
+
+            <!-- Pair Drill Accuracy -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-1.5" title="Acuratețe separată pe drill-urile Număr ↔ Titlu">
+              <span class="text-emerald-400 text-xs font-mono font-bold">PAIR</span>
+              <span id="header-pair-pct" class="text-sm font-mono font-bold text-emerald-300">—</span>
+            </div>
+
+            <!-- Light / High-Contrast Toggle -->
+            <button id="theme-toggle" type="button" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-300 transition" title="Comută tema (Dark / High-Contrast Light)" aria-label="Comută tema">
+              <svg id="theme-icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <svg id="theme-icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+
+            <!-- Reset Progress -->
+            <button id="reset-progress-btn" type="button" class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/50 text-xs font-medium text-slate-400 hover:text-rose-300 transition" title="Resetează progresul salvat">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Switcher Tabs -->
+        <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5" aria-label="Moduri de antrenament">
+          <button data-tab="quiz" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-amber-500/15 text-amber-300 border border-amber-500/40">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>Quiz &amp; Exam Mode</span>
+          </button>
+          <button data-tab="annexes" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-slate-900/70 text-slate-300 hover:text-white border border-slate-800">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+            <span>Anexe (Study Deck)</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">17</span>
+          </button>
+          <button data-tab="review" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-slate-900/70 text-slate-300 hover:text-white border border-slate-800">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Revizuire Greșeli</span>
+            <span id="review-badge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">0</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Toast / Notification Banner -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+      <!-- ==================== TAB 1: QUIZ & EXAM MODE ==================== -->
+      <section id="view-quiz" class="space-y-6">
+        <!-- Quiz Setup Panel -->
+        <div id="quiz-setup" class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xl">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-800/80">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Configurare Sesiune</span>
+              <h2 class="text-2xl font-bold text-white mt-0.5">Simulare Quiz / Examen ICAO PPL</h2>
+              <p class="text-sm text-slate-400 mt-1">Alege anexa, numărul de întrebări și opțiunile de examen. Primești explicații, capcane frecvente și legătură directă la fișa anexei.</p>
+            </div>
+            <div id="quiz-filter-pill" class="hidden self-start md:self-auto px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-mono flex items-center gap-2">
+              <span id="quiz-filter-label">Filtru activ</span>
+              <button id="clear-quiz-filter" type="button" class="text-sky-200 hover:text-white font-bold">✕</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5">
+            <!-- Annex Filter -->
+            <div>
+              <label for="quiz-annex-select" class="block text-xs font-mono uppercase text-slate-400 mb-2">Anexa ICAO</label>
+              <select id="quiz-annex-select" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100">
+                <option value="ALL">Toate anexele (Recomandat)</option>
+              </select>
+            </div>
+
+            <!-- Drill Mode & Question Count -->
+            <div class="space-y-2.5">
+              <div>
+                <label for="quiz-drill-mode" class="block text-xs font-mono uppercase text-slate-400 mb-2">Mod de antrenament</label>
+                <select id="quiz-drill-mode" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100">
+                  <option value="ALL_MIX">Mix complet (Perechi + Scenarii)</option>
+                  <option value="NUM_TO_TITLE">Număr → Titlu (oficial ICAO)</option>
+                  <option value="TITLE_TO_NUM">Titlu → Număr (oficial ICAO)</option>
+                  <option value="PAIR_MIX">Mix Perechi (alternant)</option>
+                  <option value="SCENARIOS">Scenarii PPL</option>
+                </select>
+              </div>
+              <label class="block text-xs font-mono uppercase text-slate-400">Număr întrebări</label>
+              <div id="count-options" class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-count="5" class="count-btn py-2.5 rounded-xl text-sm font-mono font-semibold border border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-400">5</button>
+                <button type="button" data-count="10" class="count-btn py-2.5 rounded-xl text-sm font-mono font-semibold border border-amber-500 bg-amber-500/20 text-amber-300">10</button>
+                <button type="button" data-count="15" class="count-btn py-2.5 rounded-xl text-sm font-mono font-semibold border border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-400">15</button>
+                <button type="button" data-count="ALL" class="count-btn py-2.5 rounded-xl text-sm font-mono font-semibold border border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-400">All</button>
+              </div>
+            </div>
+
+            <!-- Exam Mode & Hints -->
+            <div class="space-y-2.5">
+              <span class="block text-xs font-mono uppercase text-slate-400">Opțiuni sesiune</span>
+              <label class="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                <span class="text-sm text-slate-200 flex items-center gap-2">
+                  <span>⏱️</span> Mod Examen (Cronometru)
+                </span>
+                <input id="toggle-exam-mode" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+              </label>
+              <label class="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                <span class="text-sm text-slate-200 flex items-center gap-2">
+                  <span>💡</span> Indiciu (Hint) activat
+                </span>
+                <input id="toggle-hints" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
+              </label>
+            </div>
+          </div>
+
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="text-xs text-slate-400 font-mono">
+              Bază de întrebări disponibile: <span id="available-q-count" class="text-amber-300 font-bold">0</span> întrebări PPL
+              <span class="hidden sm:inline text-slate-500">• Taste: 1–4, Enter, Space</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button id="weak-annexes-btn" type="button" class="px-4 py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 font-bold text-xs sm:text-sm transition">
+                🎯 Antrenează punctele slabe
+              </button>
+              <button id="start-quiz-btn" type="button" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold text-sm tracking-wide shadow-lg shadow-amber-500/20 transition transform active:scale-[0.99]">
+                Pornește Quiz-ul →
+              </button>
+            </div>
+          </div>
+
+          <!-- Weak Annexes Highlight Strip -->
+          <div id="weak-annexes-panel" class="mt-5 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-mono uppercase text-rose-300 font-bold">Puncte slabe detectate:</span>
+              <div id="weak-annexes-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <p class="text-xs text-slate-400">
+              📱 <strong class="text-slate-200">Adaugă pe ecran (PWA/shortcut):</strong> deschide în Chrome/Safari → <em>Add to Home Screen</em> / <em>Install app</em>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Active Quiz Runner -->
+        <div id="quiz-runner" class="hidden space-y-5">
+          <!-- Progress & Timer Bar -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <span id="q-counter" class="font-mono text-sm font-bold text-amber-300">Întrebarea 1 / 10</span>
+              <span id="q-annex-badge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">Annex 2</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <div id="q-timer-box" class="hidden items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-amber-400">
+                <span>⏱</span>
+                <span id="q-timer">00:00</span>
+              </div>
+              <button id="abort-quiz-btn" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-300 transition">Ieși din sesiune</button>
+            </div>
+          </div>
+          <div class="h-2 w-full rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+            <div id="q-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-amber-400 transition-all duration-300" style="width: 10%"></div>
+          </div>
+
+          <!-- Question Card -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl space-y-6">
+            <div class="flex items-start justify-between gap-4">
+              <h3 id="q-text" class="text-lg sm:text-xl font-bold text-white leading-snug">Text întrebare...</h3>
+              <button id="q-hint-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-300 text-xs font-semibold transition">
+                💡 Hint
+              </button>
+            </div>
+
+            <div id="q-hint-box" class="hidden rounded-xl bg-sky-950/50 border border-sky-500/30 px-4 py-3 text-sm text-sky-200"></div>
+
+            <!-- Options -->
+            <div id="q-options" class="grid grid-cols-1 gap-3"></div>
+
+            <!-- Immediate Feedback Panel -->
+            <div id="q-feedback" class="hidden rounded-2xl border p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="q-feedback-status" class="font-bold text-base"></div>
+                <button id="q-open-annex-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 transition">
+                  📖 Vezi fișa anexei
+                </button>
+              </div>
+              <p id="q-rationale" class="text-sm text-slate-200 leading-relaxed"></p>
+              <div id="q-trap-box" class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2.5 text-xs sm:text-sm text-amber-200">
+                <span class="font-bold uppercase font-mono text-amber-300">Capcană frecventă: </span>
+                <span id="q-trap-text"></span>
+              </div>
+            </div>
+
+            <!-- Next Button -->
+            <div class="flex items-center justify-between pt-2">
+              <span id="q-score-live" class="text-xs font-mono text-slate-400">Scor curent: 0 / 0</span>
+              <button id="q-next-btn" type="button" disabled class="px-6 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-sm transition">
+                Următoarea întrebare →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz Summary -->
+        <div id="quiz-summary" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+            <div>
+              <span class="text-xs font-mono uppercase text-amber-400">Rezultate Sesiune</span>
+              <h3 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Acuratețe: <span id="sum-pct" class="text-sky-400">0%</span></h3>
+              <p id="sum-sub" class="text-sm text-slate-400 mt-1">Ai răspuns corect la 0 din 0 întrebări.</p>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+              <button id="sum-retry-missed-btn" type="button" class="hidden px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-semibold text-sm transition">
+                Repetă greșelile
+              </button>
+              <button id="sum-new-quiz-btn" type="button" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
+                Sesiune nouă
+              </button>
+            </div>
+          </div>
+
+          <!-- Breakdown by Annex -->
+          <div>
+            <h4 class="text-xs font-mono uppercase text-slate-400 mb-3">Performanță pe Anexe</h4>
+            <div id="sum-breakdown" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: ANEXE (STUDY DECK) ==================== -->
+      <section id="view-annexes" class="hidden space-y-6">
+        <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-mono uppercase text-sky-400">Cheat Sheet &amp; Flashcards</span>
+            <h2 class="text-2xl font-bold text-white">Anexele ICAO relevante pentru PPL</h2>
+            <p class="text-sm text-slate-400">Caută după număr, titlu, reguli sau mnemonice. Activează modul Flashcard pentru autoevaluare rapidă.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="relative">
+              <input id="annex-search" type="text" placeholder="Caută anexă (ex: 13, accident, VFR)..." class="w-64 sm:w-72 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-400 focus:outline-none pl-3.5 pr-9 py-2 text-sm text-slate-100 placeholder:text-slate-500" />
+              <span class="absolute right-3 top-2.5 text-slate-500 text-sm">⌕</span>
+            </div>
+            <button id="toggle-flashcard-mode" type="button" class="px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-sm font-semibold text-amber-300 transition">
+              🃏 Mod Flashcard: OFF
+            </button>
+          </div>
+        </div>
+
+        <div id="annexes-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- ==================== TAB 3: REVIZUIRE GREȘELI ==================== -->
+      <section id="view-review" class="hidden space-y-6">
+        <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-mono uppercase text-rose-400">Spaced Drill / Puncte Slabe</span>
+            <h2 class="text-2xl font-bold text-white">Revizuire Greșeli</h2>
+            <p class="text-sm text-slate-400">Întrebările la care ai greșit sunt salvate automat aici până le răspunzi corect de 2 ori consecutiv.</p>
+          </div>
+          <button id="start-review-drill-btn" type="button" class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm transition">
+            Drill Greșeli în Quiz →
+          </button>
+        </div>
+
+        <div id="review-list" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- Annex Detail Modal -->
+    <div id="annex-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <span id="modal-annex-num" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono text-xs font-bold">ANNEX 1</span>
+            <h3 id="modal-annex-title" class="text-xl font-bold text-white mt-2">Titlu Anexă</h3>
+            <p id="modal-annex-ro" class="text-sm text-sky-300"></p>
+          </div>
+          <button id="close-modal-btn" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+        </div>
+        <div class="space-y-4 text-sm">
+          <div>
+            <h4 class="text-xs font-mono uppercase text-slate-400 mb-1">Focus PPL</h4>
+            <p id="modal-annex-focus" class="text-slate-200 leading-relaxed"></p>
+          </div>
+          <div>
+            <h4 class="text-xs font-mono uppercase text-slate-400 mb-1.5">Numere &amp; Reguli Cheie</h4>
+            <ul id="modal-annex-rules" class="list-disc list-inside space-y-1 text-slate-300"></ul>
+          </div>
+          <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5">
+            <span class="text-xs font-mono uppercase text-amber-300 font-bold">Mnemonic: </span>
+            <span id="modal-annex-mnemonic" class="text-amber-100"></span>
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button id="modal-quiz-btn" type="button" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
+            Testează-te pe această anexă →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATASET: 17 ICAO ANNEXES RELEVANT TO PPL (1-4, 6-8, 10-19)
+    // =========================================================================
+    const ANNEXES = [
+      {
+        id: 1,
+        code: 'Annex 1',
+        titleEn: 'Personnel Licensing',
+        titleRo: 'Licențierea personalului aeronautic',
+        focus: 'Cerințe de vârstă, instruire, examene și certificate medicale pentru piloți (inclusiv PPL).',
+        rules: [
+          'Vârsta minimă pentru obținerea licenței PPL: 17 ani (solo la 16 ani, conform reglementărilor).',
+          'Certificat medical Clasa 2 pentru PPL (valabilitate variabilă în funcție de vârstă).',
+          'Dreptul de a pilota fără remunerație și fără pasageri comerciali.'
+        ],
+        mnemonic: '1 = UNU om la manșă (licența și medicalul pilotului).'
+      },
+      {
+        id: 2,
+        code: 'Annex 2',
+        titleEn: 'Rules of the Air',
+        titleRo: 'Regulile aerului',
+        focus: 'Prioritate de trecere, niveluri de croazieră VFR/IFR, interceptări, semnale și reguli VFR.',
+        rules: [
+          'Aeronava mai puțin manevrabilă are prioritate; depășirea se face pe la dreapta.',
+          'Niveluri de croazieră VFR: impare + 500 ft (0°–179°), pare + 500 ft (180°–359°) peste 3000 ft AGL/MSL.',
+          'În spațiul aerian Clasa G sub 3000 ft AMSL / 1000 ft AGL se pot folosi reguli semicirculare simplificate.'
+        ],
+        mnemonic: '2 = DOI piloți în conflict → reguli de prioritate.'
+      },
+      {
+        id: 3,
+        code: 'Annex 3',
+        titleEn: 'Meteorological Service for International Air Navigation',
+        titleRo: 'Serviciul meteorologic pentru navigația aeriană internațională',
+        focus: 'METAR, TAF, SIGMET, AIRMET, observații meteo de aerodrom și informări pentru planificarea zborului.',
+        rules: [
+          'METAR oferă observații curente; TAF oferă prognoze de aerodrom.',
+          'SIGMET semnalează fenomene periculoase pentru toate aeronavele (inclusiv ușoare).',
+          'Informarea meteo este obligatorie înainte de orice zbor VFR/IFR.'
+        ],
+        mnemonic: '3 = TREI nori pe radar → meteo & METAR/TAF.'
+      },
+      {
+        id: 4,
+        code: 'Annex 4',
+        titleEn: 'Aeronautical Charts',
+        titleRo: 'Hărți aeronautice',
+        focus: 'Specificații pentru hărțile VFR, IAC, en-route, simbolistică, obstacole și spații aeriene.',
+        rules: [
+          'Standardizează proiecțiile, simbolurile, izolinii, obstacolele și altitudinile minime de siguranță.',
+          'Include hărți VFR 1:500.000, hărți de apropiere și hărți de aerodrom.',
+          'Actualizarea hărților este esențială pentru evitarea obstacolelor noi.'
+        ],
+        mnemonic: '4 = PATRU colțuri de hartă VFR.'
+      },
+      {
+        id: 6,
+        code: 'Annex 6',
+        titleEn: 'Operation of Aircraft',
+        titleRo: 'Exploatarea aeronavelor',
+        focus: 'Documente la bord, echipamente obligatorii, responsabilitatea PIC, combustibil de rezervă și limitări.',
+        rules: [
+          'PIC (Pilot-in-Command) are autoritatea finală și responsabilitatea siguranței zborului.',
+          'Documente esențiale: Certificat de înmatriculare, Certificat de navigabilitate, AFM, Licențe, Jurnal de bord.',
+          'Rezerve minime de combustibil VFR zi/noapte conform regulilor aplicabile.'
+        ],
+        mnemonic: '6 = ȘASE verificări înainte de motor (operațiuni & documente).'
+      },
+      {
+        id: 7,
+        code: 'Annex 7',
+        titleEn: 'Nationality and Registration Marks',
+        titleRo: 'Mărci de naționalitate și înmatriculare',
+        focus: 'Formatul înmatriculării aeronavelor (ex: YR-ABC pentru România), poziționare și plăcuța de identificare.',
+        rules: [
+          'Marca de naționalitate este urmată de o cratimă și marca de înmatriculare (ex: YR-...).',
+          'Caracterele trebuie să fie clare, contrastante, fără ornamente sau culori confuze.',
+          'Plăcuța ignifugă de identificare se montează la o intrare principală.'
+        ],
+        mnemonic: '7 = ȘAPTE litere/coduri pe fuselaj (YR-xxx).'
+      },
+      {
+        id: 8,
+        code: 'Annex 8',
+        titleEn: 'Airworthiness of Aircraft',
+        titleRo: 'Navigabilitatea aeronavelor',
+        focus: 'Certificarea tipului, menținerea navigabilității, directive de navigabilitate (AD) și Certificate of Airworthiness.',
+        rules: [
+          'Statul de înmatriculare emite sau validează Certificatul de Navigabilitate (C of A).',
+          'Menținerea navigabilității este continuă pe toată durata de viață a aeronavei.',
+          'AD-urile (Airworthiness Directives) sunt obligatorii pentru remedierea condițiilor nesigure.'
+        ],
+        mnemonic: '8 = OPT șuruburi strânse → aeronava e airworthy.'
+      },
+      {
+        id: 10,
+        code: 'Annex 10',
+        titleEn: 'Aeronautical Telecommunications',
+        titleRo: 'Telecomunicații aeronautice',
+        focus: 'Frecvențe COM/NAV, proceduri radiotelefonie, transpondere (SSR), frazeologie și benzi de frecvență.',
+        rules: [
+          'VHF COM operează în banda 117.975 – 137.000 MHz (121.500 MHz = frecvență de urgență).',
+          'Coduri transponder: 7500 (deturnare), 7600 (pierdere comunicații), 7700 (urgență).',
+          'Include 5 volume: echipamente radio, proceduri, sisteme digitale, supraveghere/coliziuni, spectru.'
+        ],
+        mnemonic: '10 = ZECE-patru (10-4) / radio & 75-76-77.'
+      },
+      {
+        id: 11,
+        code: 'Annex 11',
+        titleEn: 'Air Traffic Services',
+        titleRo: 'Servicii de trafic aerian (ATS)',
+        focus: 'ATC, FIS (Flight Information Service), Alerting Service, clasificarea spațiului aerian (A–G).',
+        rules: [
+          'ATS cuprinde: Air Traffic Control (ATC), Flight Information Service (FIS) și Alerting Service.',
+          'Clasificarea spațiului aerian ICAO definește separarea și cerințele VFR/IFR.',
+          'Coordonarea între unitățile ATS previne coliziunile și accelerează fluxul de trafic.'
+        ],
+        mnemonic: '11 = UNU-UNU (112/ATS) → cine te dirijează pe cer.'
+      },
+      {
+        id: 12,
+        code: 'Annex 12',
+        titleEn: 'Search and Rescue',
+        titleRo: 'Căutare și salvare (SAR)',
+        focus: 'Fazele de urgență (INCERFA, ALERFA, DETRESFA), semnale sol-aer și coordonarea RCC.',
+        rules: [
+          'Trei faze SAR: INCERFA (incertitudine), ALERFA (alertă), DETRESFA (pericol iminent).',
+          'RCC (Rescue Coordination Center) coordonează operațiunile SAR.',
+          'Semnalele vizuale sol-aer (V, X, N, Y) sunt standardizate internațional.'
+        ],
+        mnemonic: '12 = I-A-D (Incerfa, Alerfa, Detresfa) când dispare radarul.'
+      },
+      {
+        id: 13,
+        code: 'Annex 13',
+        titleEn: 'Aircraft Accident and Incident Investigation',
+        titleRo: 'Investigarea accidentelor și incidentelor',
+        focus: 'Scopul investigației (NU culpă/răspundere), notificarea, păstrarea probelor și raportarea.',
+        rules: [
+          'Unicul scop al investigației este prevenirea accidentelor viitoare, NU stabilirea vinovăției.',
+          'Accident vs. Incident vs. Serious Incident (definiții distincte în Anexa 13).',
+          'Statul de producție, proiectare, înmatriculare și exploatare au drepturi de participare.'
+        ],
+        mnemonic: '13 = Ghinion / „13” → anchetă tehnică, fără vinovați.'
+      },
+      {
+        id: 14,
+        code: 'Annex 14',
+        titleEn: 'Aerodromes',
+        titleRo: 'Aerodromuri',
+        focus: 'Caracteristici fizice ale pistelor, marcaje, iluminat (ALS, PAPI), zone de siguranță și RFFS.',
+        rules: [
+          'Volumul I: proiectare și exploatare aerodromuri; Volumul II: heliporturi.',
+          'Marcajele albe (pistă), galbene (rulare), PAPI/VASI pentru panta de apropiere.',
+          'RFFS (Rescue and Fire Fighting Services) și obstacolele din jurul aerodromului.'
+        ],
+        mnemonic: '14 = PATRU colțuri de pistă & lumini PAPI.'
+      },
+      {
+        id: 15,
+        code: 'Annex 15',
+        titleEn: 'Aeronautical Information Services',
+        titleRo: 'Servicii de informare aeronautică (AIS / AIM)',
+        focus: 'AIP, NOTAM, AIC, AIRAC, SNOWTAM și actualizarea datelor înainte de zbor.',
+        rules: [
+          'AIP (Aeronautical Information Publication) conține informații permanente esențiale.',
+          'NOTAM anunță modificări temporare și urgente (închideri piste, activități militare).',
+          'Ciclul AIRAC asigură actualizarea sincronizată la 28 de zile a datelor de navigație.'
+        ],
+        mnemonic: '15 = CINCI minute de briefing NOTAM înainte de decolare.'
+      },
+      {
+        id: 16,
+        code: 'Annex 16',
+        titleEn: 'Environmental Protection',
+        titleRo: 'Protecția mediului',
+        focus: 'Certificarea zgomotului aeronavelor, emisii de motoare și aspecte climatice/CORSIA.',
+        rules: [
+          'Volumul I: certificarea zgomotului aeronavelor (proceduri NADP / noise abatement).',
+          'Volumul II: emisii de motoare (fum, gaze).',
+          'Volumul III/IV: CO2 și măsuri de piață/CORSIA.'
+        ],
+        mnemonic: '16 = ȘAISPREZECE decibeli mai puțin (zgomot & emisii).'
+      },
+      {
+        id: 17,
+        code: 'Annex 17',
+        titleEn: 'Security',
+        titleRo: 'Securitatea aeronautică (AVSEC)',
+        focus: 'Protecția aviației civile împotriva actelor de intervenție ilicită (deturnări, sabotaj).',
+        rules: [
+          'Control acces, screening pasageri/bagaje și securizarea zonelor restricționate.',
+          'Codul transponder 7500 semnalizează interferența ilicită / deturnarea.',
+          'Separarea măsurilor de securitate (Anexa 17) de siguranța operațională (safety).'
+        ],
+        mnemonic: '17 = 007 / Security — protecție anti-intervenție ilicită.'
+      },
+      {
+        id: 18,
+        code: 'Annex 18',
+        titleEn: 'Safe Transport of Dangerous Goods by Air',
+        titleRo: 'Transportul aerian sigur al mărfurilor periculoase',
+        focus: 'Clasificare, ambalare, etichetare, excepții pentru pasageri și notificarea PIC.',
+        rules: [
+          'Include Instrucțiunile Tehnice (Doc 9284) pentru transportul mărfurilor periculoase.',
+          'PIC trebuie informat în scris despre mărfurile periculoase îmbarcate (acolo unde este permis).',
+          'Anumite articole (ex: baterii litiu, spray-uri) au restricții stricte chiar și la zborurile GA.'
+        ],
+        mnemonic: '18 = OPT-SPREZECE (18+) restricții la materiale periculoase.'
+      },
+      {
+        id: 19,
+        code: 'Annex 19',
+        titleEn: 'Safety Management',
+        titleRo: 'Managementul siguranței (SMS)',
+        focus: 'Identificarea pericolelor, evaluarea riscurilor, SMS (Safety Management System) și cultura justă.',
+        rules: [
+          'Cadru proactiv pentru managementul riscurilor și siguranței operaționale.',
+          'Include 4 piloni SMS: politica/obiective, SRM, asigurarea siguranței, promovarea siguranței.',
+          'Completează Anexele tehnice (1, 6, 8, 11, 14) printr-o abordare sistemică.'
+        ],
+        mnemonic: '19 = SMS (Safety Management System) — prevenție activă.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. QUESTION BANK: 27 SCENARIOS + 34 PAIR DRILLS (NUM <-> TITLE)
+    // =========================================================================
+    const SCENARIO_QUESTIONS = [
+      {
+        id: 'q1', annexId: 1, kind: 'SCENARIO',
+        question: 'Care este vârsta minimă prevăzută în Anexa 1 ICAO pentru obținerea unei licențe PPL?',
+        options: ['16 ani', '17 ani', '18 ani', '21 ani'],
+        correct: 1,
+        hint: 'Este cu un an peste vârsta tipică de prim zbor solo.',
+        rationale: 'Conform Anexei 1 ICAO, vârsta minimă pentru eliberarea licenței de pilot privat (PPL) este de 17 ani.',
+        trap: 'Mulți confundă vârsta de solo (16 ani în unele state) cu vârsta de emitere a licenței PPL (17 ani).'
+      },
+      {
+        id: 'q2', annexId: 1, kind: 'SCENARIO',
+        question: 'Ce clasă de certificat medical este în mod obișnuit necesară pentru exercitarea privilegiilor PPL?',
+        options: ['Clasa 1', 'Clasa 2', 'Clasa 3', 'Doar declarație pe propria răspundere'],
+        correct: 1,
+        hint: 'Clasa 1 este pentru transport comercial (ATPL/CPL).',
+        rationale: 'Anexa 1 stabilește Certificatul Medical Clasa 2 pentru piloții privați (PPL).',
+        trap: 'Clasa 3 este pentru controlorii de trafic aerian, nu pentru piloții PPL.'
+      },
+      {
+        id: 'q3', annexId: 2, kind: 'SCENARIO',
+        question: 'Două aeronave se apropie frontal, aproximativ la aceeași altitudine, existând pericol de coliziune. Ce trebuie să facă fiecare pilot?',
+        options: ['Să vireze la stânga', 'Să vireze la dreapta', 'Cea mai rapidă coboară', 'Cea mai ușoară urcă'],
+        correct: 1,
+        hint: 'Regula clasică de prioritate în trafic.',
+        rationale: 'Conform Anexei 2, la apropiere frontală fiecare aeronavă trebuie să modifice cursul spre dreapta.',
+        trap: 'Nu confunda depășirea (pe la dreapta) cu virajul de evitare frontală (tot spre dreapta).'
+      },
+      {
+        id: 'q4', annexId: 2, kind: 'SCENARIO',
+        question: 'Zbori VFR la o altitudine mai mare de 3000 ft pe un track magnetic de 090°. Ce nivel de croazieră alegi?',
+        options: ['Nivel par + 500 ft', 'Nivel impar + 500 ft', 'Nivel par exact', 'Nivel impar exact'],
+        correct: 1,
+        hint: 'Track-urile între 000° și 179° au o regulă specifică.',
+        rationale: 'În Anexa 2 (Apendicele 3), pentru track-uri 000°–179° în zbor VFR se folosesc niveluri impare + 500 ft (ex: FL055, FL075).',
+        trap: 'Fără „+ 500 ft” ai folosi niveluri IFR.'
+      },
+      {
+        id: 'q5', annexId: 2, kind: 'SCENARIO',
+        question: 'Care aeronavă are prioritate de trecere față de un avion motorizat în zbor normal?',
+        options: ['Un elicopter', 'Un planor', 'Un avion mai greu dar mai rapid', 'Niciuna, au prioritate egală'],
+        correct: 1,
+        hint: 'Ordinea priorității: dirijabile nemotorizate/baloane → planoare → aeronave care tractează → motorizate.',
+        rationale: 'Planoarele au prioritate față de aeronavele motorizate datorită manevrabilității și lipsei propulsiei.',
+        trap: 'Elicopterele sunt tot aeronave motorizate și nu au prioritate automată față de avioane.'
+      },
+      {
+        id: 'q6', annexId: 6, kind: 'SCENARIO',
+        question: 'Cine are autoritatea finală și responsabilitatea privind siguranța aeronavei în timpul zborului?',
+        options: ['Operatorul aerian', 'Controlorul de trafic (ATC)', 'Pilot-in-Command (PIC)', 'Proprietarul aeronavei'],
+        correct: 2,
+        hint: 'Este menționat explicit în Anexa 6.',
+        rationale: 'Conform Anexei 6, Pilot-in-Command (PIC) este responsabil de operațiunea și siguranța aeronavei pe durata zborului.',
+        trap: 'ATC oferă instrucțiuni de separare, dar PIC poate refuza o clearance dacă pune în pericol siguranța.'
+      },
+      {
+        id: 'q7', annexId: 6, kind: 'SCENARIO',
+        question: 'Care anexă ICAO stabilește regulile privind documentele de bord și rezervele de combustibil?',
+        options: ['Anexa 2', 'Anexa 6', 'Anexa 8', 'Anexa 14'],
+        correct: 1,
+        hint: 'Vizează exploatarea zilnică a aeronavei.',
+        rationale: 'Anexa 6 (Operation of Aircraft) reglementează cerințele operaționale, documentele la bord și combustibilul.',
+        trap: 'Anexa 8 tratează navigabilitatea tehnică, nu procedurile operaționale de zbor.'
+      },
+      {
+        id: 'q8', annexId: 7, kind: 'SCENARIO',
+        question: 'În Anexa 7, cum este formată înmatricularea unei aeronave din România?',
+        options: ['RO-ABC', 'YR-ABC', 'YU-ABC', 'RA-ABC'],
+        correct: 1,
+        hint: 'Prefixul ICAO al României începe cu Y.',
+        rationale: 'Marca de naționalitate a României este YR, urmată de cratimă și marca de înmatriculare (ex: YR-ABC).',
+        trap: 'RO este codul ISO de țară/auto, nu marca de naționalitate aeronautică.'
+      },
+      {
+        id: 'q9', annexId: 7, kind: 'SCENARIO',
+        question: 'Ce caracteristici trebuie să aibă plăcuța de identificare prevăzută de Anexa 7?',
+        options: ['Să fie din plastic transparent', 'Să fie ignifugă și montată vizibil la o intrare principală', 'Să fie doar pe coadă', 'Este opțională la PPL'],
+        correct: 1,
+        hint: 'Trebuie să reziste la foc și să fie ușor de găsit.',
+        rationale: 'Anexa 7 impune o plăcuță ignifugă gravată cu marca de naționalitate și înmatriculare.',
+        trap: 'Nu se rezumă la vopseaua de pe fuselaj.'
+      },
+      {
+        id: 'q10', annexId: 8, kind: 'SCENARIO',
+        question: 'Ce document confirmă că o aeronavă este aptă de zbor din punct de vedere tehnic conform Anexei 8?',
+        options: ['Flight Plan', 'Certificate of Airworthiness (C of A)', 'AIP Supplement', 'NOTAM'],
+        correct: 1,
+        hint: 'Acrnimul este C of A.',
+        rationale: 'Anexa 8 reglementează Certificatul de Navigabilitate (Certificate of Airworthiness) emis/validat de statul de înmatriculare.',
+        trap: 'Certificatul de înmatriculare atestă proprietatea/naționalitatea (Anexa 7), nu starea tehnică.'
+      },
+      {
+        id: 'q11', annexId: 8, kind: 'SCENARIO',
+        question: 'Ce sunt Directivele de Navigabilitate (AD) în contextul Anexei 8?',
+        options: ['Recomandări opționale de mentenanță', 'Măsuri obligatorii pentru remedierea unei condiții nesigure', 'Proceduri de zbor VFR', 'Taxe de aeroport'],
+        correct: 1,
+        hint: 'Nu pot fi amânate la discreția pilotului.',
+        rationale: 'AD-urile sunt obligatorii și trebuie respectate pentru menținerea navigabilității aeronavei.',
+        trap: 'Service Bulletins (SB) sunt adesea recomandări ale producătorului, spre deosebire de AD-uri.'
+      },
+      {
+        id: 'q12', annexId: 10, kind: 'SCENARIO',
+        question: 'Care este frecvența internațională de urgență VHF aeronautică (Anexa 10)?',
+        options: ['118.100 MHz', '121.500 MHz', '123.450 MHz', '136.975 MHz'],
+        correct: 1,
+        hint: '121.5 este „Guard”.',
+        rationale: 'Anexa 10 desemnează 121.500 MHz ca frecvență de urgență VHF pentru aviație.',
+        trap: '123.450 MHz este frecvență air-to-air neoficială/limitată, nu frecvență de distress.'
+      },
+      {
+        id: 'q13', annexId: 10, kind: 'SCENARIO',
+        question: 'Ce cod transponder (SSR) indică pierderea comunicațiilor radio?',
+        options: ['7500', '7600', '7700', '7000'],
+        correct: 1,
+        hint: '„Seventy-six, need fixes” / „radio nix”.',
+        rationale: '7600 = NORDO (pierdere comunicații), 7500 = deturnare, 7700 = urgență.',
+        trap: '7000 este codul VFR conspicuity în Europa, nu urgență.'
+      },
+      {
+        id: 'q14', annexId: 11, kind: 'SCENARIO',
+        question: 'Care dintre următoarele NU face parte din serviciile de trafic aerian (ATS) definite în Anexa 11?',
+        options: ['Air Traffic Control (ATC)', 'Flight Information Service (FIS)', 'Alerting Service', 'Meteorological Briefing (MET)'],
+        correct: 3,
+        hint: 'Meteo este un serviciu separat (Anexa 3).',
+        rationale: 'ATS include ATC, FIS și Alerting Service. Serviciile meteo sunt reglementate separat.',
+        trap: 'FIS și Alerting Service sunt adesea uitate când se enumeră ATS.'
+      },
+      {
+        id: 'q15', annexId: 12, kind: 'SCENARIO',
+        question: 'Care este ordinea corectă a fazelor de urgență SAR (Anexa 12), de la cea mai ușoară la cea mai gravă?',
+        options: ['ALERFA → INCERFA → DETRESFA', 'INCERFA → ALERFA → DETRESFA', 'DETRESFA → ALERFA → INCERFA', 'INCERFA → DETRESFA → ALERFA'],
+        correct: 1,
+        hint: 'Incertitudine → Alertă → Pericol.',
+        rationale: 'INCERFA (incertitudine), ALERFA (alertă), DETRESFA (pericol grav și iminent).',
+        trap: 'Inversarea primelor două faze este o greșeală clasică la examen.'
+      },
+      {
+        id: 'q16', annexId: 13, kind: 'SCENARIO',
+        question: 'Care este unicul scop al investigației unui accident aviatic conform Anexei 13?',
+        options: ['Stabilirea vinovăției penale', 'Alocarea despăgubirilor de asigurare', 'Prevenirea accidentelor și incidentelor viitoare', 'Sancționarea disciplinară a pilotului'],
+        correct: 2,
+        hint: 'Safety, nu blame.',
+        rationale: 'Anexa 13 precizează clar că investigația nu are ca scop stabilirea culpei sau răspunderii, ci prevenirea.',
+        trap: 'Ancheta judiciară este separată de investigația tehnică de siguranță.'
+      },
+      {
+        id: 'q17', annexId: 14, kind: 'SCENARIO',
+        question: 'Ce reprezintă sistemul PAPI menționat în Anexa 14?',
+        options: ['Radar de supraveghere', 'Indicator vizual al pantei de apropiere de precizie', 'Sistem de ghidaj ILS', 'Balizaj de rulare'],
+        correct: 1,
+        hint: 'Patru lumini roșii/albe lângă pistă.',
+        rationale: 'PAPI (Precision Approach Path Indicator) ajută pilotul să mențină panta corectă către pistă.',
+        trap: 'PAPI este un ajutor vizual, nu un radio-ajutor de tip ILS.'
+      },
+      {
+        id: 'q18', annexId: 15, kind: 'SCENARIO',
+        question: 'Ce publicație folosești pentru a verifica închideri temporare de piste sau activități militare active înainte de zbor?',
+        options: ['NOTAM', 'AFM', 'C of A', 'POH'],
+        correct: 0,
+        hint: 'Notice to Airmen.',
+        rationale: 'NOTAM-urile (Anexa 15) difuzează informații temporare și urgente care nu sunt în AIP.',
+        trap: 'AIP conține informații permanente, nu modificări de ultim moment.'
+      },
+      {
+        id: 'q19', annexId: 15, kind: 'SCENARIO',
+        question: 'Care este ciclul standard AIRAC pentru actualizarea datelor aeronautice?',
+        options: ['7 zile', '14 zile', '28 zile', '90 zile'],
+        correct: 2,
+        hint: 'Exact 4 săptămâni.',
+        rationale: 'Ciclul AIRAC are o perioadă de 28 de zile (Anexa 15).',
+        trap: 'Nu confunda cu valabilitatea METAR/TAF.'
+      },
+      {
+        id: 'q20', annexId: 16, kind: 'SCENARIO',
+        question: 'Ce aspect principal reglementează Anexa 16 ICAO?',
+        options: ['Licențierea piloților', 'Protecția mediului (zgomot și emisii)', 'Căutare și salvare', 'Înmatricularea aeronavelor'],
+        correct: 1,
+        hint: 'Noise abatement și emisii.',
+        rationale: 'Anexa 16 acoperă protecția mediului: certificarea zgomotului, emisii de motoare și CO2.',
+        trap: 'Nu trebuie confundată cu Anexa 17 (Security).'
+      },
+      {
+        id: 'q21', annexId: 17, kind: 'SCENARIO',
+        question: 'Ce cod transponder corespunde unei situații de interferență ilicită / deturnare (Anexa 17 & 10)?',
+        options: ['7500', '7600', '7700', '1200'],
+        correct: 0,
+        hint: '75 = hijacking.',
+        rationale: '7500 indică deturnarea / act de intervenție ilicită, domeniu legat de securitatea aeronautică (Anexa 17).',
+        trap: '7700 este urgență generală (tehnică/medicală), nu deturnare.'
+      },
+      {
+        id: 'q22', annexId: 18, kind: 'SCENARIO',
+        question: 'Ce reglementează Anexa 18 ICAO?',
+        options: ['Transportul aerian sigur al mărfurilor periculoase', 'Proceduri ATC', 'Certificarea aerodromurilor', 'Investigarea incidentelor'],
+        correct: 0,
+        hint: 'Dangerous Goods.',
+        rationale: 'Anexa 18 stabilește regulile pentru transportul aerian sigur al mărfurilor periculoase.',
+        trap: 'Unele obiecte banale (baterii litiu, aerosoli) intră sub restricții.'
+      },
+      {
+        id: 'q23', annexId: 6, kind: 'SCENARIO',
+        question: 'Care este principiul de bază privind informarea PIC despre mărfurile periculoase la bord (corelație Anexa 6 & 18)?',
+        options: ['Nu este necesară informarea', 'PIC trebuie informat în scris (acolo unde transportul este permis)', 'Se anunță doar la aterizare', 'Se anunță doar la ATC'],
+        correct: 1,
+        hint: 'NOTOC / informare scrisă.',
+        rationale: 'Când sunt transportate mărfuri periculoase permise, PIC trebuie informat în scris înainte de decolare.',
+        trap: 'Anumite mărfuri periculoase sunt complet interzise la bord.'
+      },
+      {
+        id: 'q24', annexId: 2, kind: 'SCENARIO',
+        question: 'Pe ce parte se efectuează depășirea unei alte aeronave conform Anexei 2?',
+        options: ['Pe la stânga', 'Pe la dreapta', 'Deasupra fără abatere laterală', 'Sub aeronava depășită'],
+        correct: 1,
+        hint: 'Aceeași direcție ca virajul frontal.',
+        rationale: 'Aeronava depășită are prioritate, iar depășirea se face prin lateral spre dreapta.',
+        trap: 'În trafic rutier există alte reguli, în aer depășirea este pe la dreapta.'
+      },
+      {
+        id: 'q25', annexId: 3, kind: 'SCENARIO',
+        question: 'Ce mesaj meteorologic (Anexa 3) semnalează fenomene periculoase pentru toate aeronavele, inclusiv VFR/GA?',
+        options: ['METAR', 'SIGMET', 'ATIS', 'SPECI'],
+        correct: 1,
+        hint: 'Significant Meteorological Information.',
+        rationale: 'SIGMET avertizează asupra fenomenelor severe (furtuni, givraj sever, turbulență severă).',
+        trap: 'METAR este observația curentă, nu avertizarea de fenomen sever.'
+      },
+      {
+        id: 'q26', annexId: 4, kind: 'SCENARIO',
+        question: 'Ce domeniu este standardizat prin Anexa 4 ICAO?',
+        options: ['Hărțile aeronautice', 'Certificarea medicală', 'Codurile SSR', 'Investigația accidentelor'],
+        correct: 0,
+        hint: 'Charts & symbols.',
+        rationale: 'Anexa 4 stabilește cerințele pentru hărțile aeronautice (VFR, IAC, obstacole, altitudini).',
+        trap: 'Nu confundă hărțile (Anexa 4) cu informațiile AIS/AIP (Anexa 15).'
+      },
+      {
+        id: 'q27', annexId: 19, kind: 'SCENARIO',
+        question: 'Ce cadru este reglementat de Anexa 19 ICAO?',
+        options: ['Managementul siguranței (Safety Management System — SMS)', 'Înmatricularea aeronavelor', 'Tarifele de navigație', 'Frecvențele VHF'],
+        correct: 0,
+        hint: 'Proactive risk management.',
+        rationale: 'Anexa 19 stabilește cadrul pentru Safety Management (SMS), identificarea pericolelor și reducerea riscurilor.',
+        trap: 'Anexa 19 nu înlocuiește Anexa 13 (investigația post-accident).'
+      }
+    ];
+
+    // Fisher-Yates shuffle helper
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // Randomize options for a question while keeping track of the correct answer
+    function randomizeQuestionOptions(q) {
+      const indexed = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correct }));
+      const shuffled = shuffle(indexed);
+      return {
+        ...q,
+        options: shuffled.map(item => item.text),
+        correct: shuffled.findIndex(item => item.isCorrect)
+      };
+    }
+
+    // Generate 34 pair drill questions (17 NUM_TO_TITLE + 17 TITLE_TO_NUM)
+    function buildPairQuestions() {
+      const pairs = [];
+
+      ANNEXES.forEach((annex) => {
+        // 1. Număr -> Titlu (official English ICAO title)
+        const titleDistractors = shuffle(
+          ANNEXES.filter(x => x.id !== annex.id).map(x => x.titleEn)
+        ).slice(0, 3);
+        const titleItems = shuffle([
+          { text: annex.titleEn, isCorrect: true },
+          ...titleDistractors.map(t => ({ text: t, isCorrect: false }))
+        ]);
+
+        pairs.push({
+          id: `pair_nt_${annex.id}`,
+          annexId: annex.id,
+          kind: 'NUM_TO_TITLE',
+          question: `Număr → Titlu: Ce denumire oficială ICAO are ${annex.code}?`,
+          options: titleItems.map(x => x.text),
+          correct: titleItems.findIndex(x => x.isCorrect),
+          hint: `Traducere RO: ${annex.titleRo}.`,
+          rationale: `${annex.code} = „${annex.titleEn}” (${annex.titleRo}).`,
+          trap: `Verifică atent numerele apropiate din Anexele ICAO (ex: 14 vs 15, 18 vs 19).`
+        });
+
+        // 2. Titlu -> Număr
+        const numDistractors = shuffle(
+          ANNEXES.filter(x => x.id !== annex.id).map(x => x.code)
+        ).slice(0, 3);
+        const numItems = shuffle([
+          { text: annex.code, isCorrect: true },
+          ...numDistractors.map(c => ({ text: c, isCorrect: false }))
+        ]);
+
+        pairs.push({
+          id: `pair_tn_${annex.id}`,
+          annexId: annex.id,
+          kind: 'TITLE_TO_NUM',
+          question: `Titlu → Număr: Care anexă ICAO are titlul oficial „${annex.titleEn}”?`,
+          options: numItems.map(x => x.text),
+          correct: numItems.findIndex(x => x.isCorrect),
+          hint: `Mnemonic: ${annex.mnemonic}`,
+          rationale: `Titlul „${annex.titleEn}” aparține ${annex.code} (${annex.titleRo}).`,
+          trap: `Nu confunda Anexa 19 (Safety Management) cu Anexa 13 (Accident Investigation) sau Anexa 14 (Aerodromes).`
+        });
+      });
+
+      return pairs;
+    }
+
+    const QUESTIONS = [...SCENARIO_QUESTIONS, ...buildPairQuestions()];
+
+    // =========================================================================
+    // 3. STATE & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'ppl_annex_trainer_v1';
+
+    const defaultState = () => ({
+      theme: 'dark',
+      xp: 0,
+      streak: 0,
+      totalAnswered: 0,
+      totalCorrect: 0,
+      pairAnswered: 0,
+      pairCorrect: 0,
+      annexStats: {}, // { [annexId]: { answered, correct } }
+      missed: {}      // { [questionId]: { wrongCount, correctStreak } }
+    });
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        return { ...defaultState(), ...JSON.parse(raw) };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    let state = loadState();
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Nu s-a putut salva progresul local.', 'error');
+      }
+    }
+
+    // Runtime UI state
+    let activeTab = 'quiz';
+    let quizConfig = { annexId: 'ALL', drillMode: 'ALL_MIX', count: 10, examMode: false, hints: true, reviewOnly: false, weakOnly: false };
+    let session = null;
+    let flashcardMode = false;
+    let flippedCards = new Set();
+    let modalAnnexId = null;
+
+    // =========================================================================
+    // 4. HELPERS & UI FEEDBACK
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+        : 'bg-slate-900/95 border-sky-500/40 text-sky-200';
+      el.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xl ${colors}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const body = document.body;
+      const sun = document.getElementById('theme-icon-sun');
+      const moon = document.getElementById('theme-icon-moon');
+      if (state.theme === 'light') {
+        html.classList.remove('dark');
+        body.className = 'min-h-screen bg-slate-100 text-slate-900 efis-grid-light font-sans antialiased transition-colors duration-200';
+        sun.classList.remove('hidden');
+        moon.classList.add('hidden');
+      } else {
+        html.classList.add('dark');
+        body.className = 'min-h-screen bg-slate-950 text-slate-100 efis-grid-dark font-sans antialiased transition-colors duration-200';
+        sun.classList.add('hidden');
+        moon.classList.remove('hidden');
+      }
+    }
+
+    function computeMasteryPct() {
+      const covered = ANNEXES.filter(a => (state.annexStats[a.id]?.answered || 0) > 0).length;
+      const acc = state.totalAnswered > 0 ? state.totalCorrect / state.totalAnswered : 0;
+      const coverage = covered / ANNEXES.length;
+      return Math.round((coverage * 0.45 + acc * 0.55) * 100);
+    }
+
+    function updateHeader() {
+      const pct = computeMasteryPct();
+      document.getElementById('header-mastery-pct').textContent = `${pct}%`;
+      document.getElementById('header-mastery-bar').style.width = `${pct}%`;
+      document.getElementById('header-streak').textContent = state.streak;
+      document.getElementById('header-xp').textContent = state.xp;
+      const pairEl = document.getElementById('header-pair-pct');
+      if (state.pairAnswered > 0) {
+        pairEl.textContent = `${Math.round((state.pairCorrect / state.pairAnswered) * 100)}%`;
+      } else {
+        pairEl.textContent = '—';
+      }
+      const missedCount = Object.keys(state.missed).length;
+      document.getElementById('review-badge').textContent = missedCount;
+      document.getElementById('start-review-drill-btn').disabled = missedCount === 0;
+      renderWeakAnnexes();
+    }
+
+    function getWeakAnnexIds() {
+      const weak = [];
+      ANNEXES.forEach(a => {
+        const st = state.annexStats[a.id];
+        const missedInAnnex = Object.keys(state.missed).some(qId => {
+          const q = QUESTIONS.find(x => x.id === qId);
+          return q && q.annexId === a.id;
+        });
+        if (missedInAnnex || (st && st.answered > 0 && (st.correct / st.answered) < 0.7)) {
+          weak.push(a.id);
+        }
+      });
+      if (weak.length === 0) {
+        return [14, 19];
+      }
+      return weak;
+    }
+
+    function renderWeakAnnexes() {
+      const chips = document.getElementById('weak-annexes-chips');
+      if (!chips) return;
+      const weakIds = getWeakAnnexIds();
+      const hasHistory = state.totalAnswered > 0 || Object.keys(state.missed).length > 0;
+      chips.innerHTML = '';
+
+      weakIds.forEach(id => {
+        const ann = ANNEXES.find(a => a.id === id);
+        if (!ann) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 text-xs font-mono transition';
+        btn.textContent = `${ann.code} (${ann.titleEn})${!hasHistory ? ' • Focus' : ''}`;
+        btn.addEventListener('click', () => startQuizForAnnex(ann.id));
+        chips.appendChild(btn);
+      });
+    }
+
+    function updateAvailableQuestionsCount() {
+      const pool = getFilteredPool();
+      document.getElementById('available-q-count').textContent = pool.length;
+      const pill = document.getElementById('quiz-filter-pill');
+      if (quizConfig.reviewOnly) {
+        pill.classList.remove('hidden');
+        document.getElementById('quiz-filter-label').textContent = 'Mod: Doar greșeli salvate';
+      } else if (quizConfig.weakOnly) {
+        pill.classList.remove('hidden');
+        document.getElementById('quiz-filter-label').textContent = 'Mod: Puncte slabe (14, 19 + greșeli)';
+      } else if (quizConfig.annexId !== 'ALL') {
+        const ann = ANNEXES.find(a => a.id === Number(quizConfig.annexId));
+        pill.classList.remove('hidden');
+        document.getElementById('quiz-filter-label').textContent = `Filtru: ${ann?.code || ''}`;
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+
+    function getFilteredPool() {
+      if (quizConfig.reviewOnly) {
+        const ids = Object.keys(state.missed);
+        return QUESTIONS.filter(q => ids.includes(q.id));
+      }
+      let base = [...QUESTIONS];
+      if (quizConfig.weakOnly) {
+        const weakIds = new Set(getWeakAnnexIds());
+        base = base.filter(q => weakIds.has(q.annexId));
+      } else if (quizConfig.annexId !== 'ALL') {
+        base = base.filter(q => q.annexId === Number(quizConfig.annexId));
+      }
+
+      if (quizConfig.drillMode === 'NUM_TO_TITLE') {
+        return base.filter(q => q.kind === 'NUM_TO_TITLE');
+      }
+      if (quizConfig.drillMode === 'TITLE_TO_NUM') {
+        return base.filter(q => q.kind === 'TITLE_TO_NUM');
+      }
+      if (quizConfig.drillMode === 'PAIR_MIX') {
+        return base.filter(q => q.kind === 'NUM_TO_TITLE' || q.kind === 'TITLE_TO_NUM');
+      }
+      if (quizConfig.drillMode === 'SCENARIOS') {
+        return base.filter(q => q.kind === 'SCENARIO');
+      }
+      return base;
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // =========================================================================
+    // 5. QUIZ ENGINE
+    // =========================================================================
+    function startQuiz() {
+      let pool = shuffle(getFilteredPool());
+      if (quizConfig.drillMode === 'PAIR_MIX') {
+        const nt = shuffle(pool.filter(q => q.kind === 'NUM_TO_TITLE'));
+        const tn = shuffle(pool.filter(q => q.kind === 'TITLE_TO_NUM'));
+        const alternating = [];
+        const maxLen = Math.max(nt.length, tn.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (nt[i]) alternating.push(nt[i]);
+          if (tn[i]) alternating.push(tn[i]);
+        }
+        pool = alternating;
+      }
+      if (pool.length === 0) {
+        showToast('Nu există întrebări pentru filtrul selectat.', 'error');
+        return;
+      }
+      const limit = quizConfig.count === 'ALL' ? pool.length : Math.min(Number(quizConfig.count), pool.length);
+      const selected = pool.slice(0, limit).map(randomizeQuestionOptions);
+
+      if (session?.timerId) clearInterval(session.timerId);
+      session = {
+        questions: selected,
+        index: 0,
+        score: 0,
+        results: [],
+        timerSec: limit * 45,
+        timerId: null
+      };
+
+      document.getElementById('quiz-setup').classList.add('hidden');
+      document.getElementById('quiz-summary').classList.add('hidden');
+      document.getElementById('quiz-runner').classList.remove('hidden');
+
+      const timerBox = document.getElementById('q-timer-box');
+      if (quizConfig.examMode) {
+        timerBox.classList.remove('hidden');
+        timerBox.classList.add('flex');
+        document.getElementById('q-timer').textContent = formatTime(session.timerSec);
+        session.timerId = setInterval(() => {
+          session.timerSec -= 1;
+          document.getElementById('q-timer').textContent = formatTime(Math.max(0, session.timerSec));
+          if (session.timerSec <= 0) {
+            clearInterval(session.timerId);
+            finishQuiz();
+          }
+        }, 1000);
+      } else {
+        timerBox.classList.add('hidden');
+        timerBox.classList.remove('flex');
+      }
+
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = session.questions[session.index];
+      const total = session.questions.length;
+      const ann = ANNEXES.find(a => a.id === q.annexId);
+
+      document.getElementById('q-counter').textContent = `Întrebarea ${session.index + 1} / ${total}`;
+      document.getElementById('q-annex-badge').textContent = `${ann.code} • ${ann.titleRo}`;
+      document.getElementById('q-progress-bar').style.width = `${((session.index + 1) / total) * 100}%`;
+      document.getElementById('q-text').textContent = q.question;
+      document.getElementById('q-score-live').textContent = `Scor curent: ${session.score} / ${session.index}`;
+
+      // Hints
+      const hintBtn = document.getElementById('q-hint-btn');
+      const hintBox = document.getElementById('q-hint-box');
+      hintBox.classList.add('hidden');
+      hintBox.textContent = `💡 ${q.hint}`;
+      hintBtn.classList.toggle('hidden', !quizConfig.hints);
+
+      // Options
+      const optsWrap = document.getElementById('q-options');
+      optsWrap.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-4 py-3.5 rounded-xl bg-slate-950/90 hover:bg-slate-800/90 border border-slate-700 hover:border-sky-400 transition flex items-center gap-3.5';
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-sky-300 flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span class="text-sm sm:text-base text-slate-100">${opt}</span>
+        `;
+        btn.addEventListener('click', () => handleAnswer(idx));
+        optsWrap.appendChild(btn);
+      });
+
+      document.getElementById('q-feedback').classList.add('hidden');
+      const nextBtn = document.getElementById('q-next-btn');
+      nextBtn.disabled = true;
+      nextBtn.textContent = session.index + 1 === total ? 'Vezi Rezultatele →' : 'Următoarea întrebare →';
+    }
+
+    function handleAnswer(chosenIdx) {
+      const q = session.questions[session.index];
+      const isCorrect = chosenIdx === q.correct;
+
+      const btns = document.querySelectorAll('#q-options button');
+      btns.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:bg-slate-800/90', 'hover:border-sky-400');
+        if (idx === q.correct) {
+          btn.className = 'w-full text-left px-4 py-3.5 rounded-xl bg-emerald-500/15 border border-emerald-400 transition flex items-center gap-3.5';
+        } else if (idx === chosenIdx && !isCorrect) {
+          btn.className = 'w-full text-left px-4 py-3.5 rounded-xl bg-rose-500/15 border border-rose-400 transition flex items-center gap-3.5';
+        }
+      });
+
+      state.totalAnswered += 1;
+      const isPairDrill = q.kind === 'NUM_TO_TITLE' || q.kind === 'TITLE_TO_NUM';
+      if (isPairDrill) state.pairAnswered += 1;
+      if (!state.annexStats[q.annexId]) state.annexStats[q.annexId] = { answered: 0, correct: 0 };
+      state.annexStats[q.annexId].answered += 1;
+
+      if (isCorrect) {
+        session.score += 1;
+        state.totalCorrect += 1;
+        if (isPairDrill) state.pairCorrect += 1;
+        state.annexStats[q.annexId].correct += 1;
+        state.streak += 1;
+        state.xp += quizConfig.examMode ? 25 : 15;
+
+        if (state.missed[q.id]) {
+          state.missed[q.id].correctStreak += 1;
+          if (state.missed[q.id].correctStreak >= 2) {
+            delete state.missed[q.id];
+            showToast('Întrebare masterizată și scoasă din Revizuire Greșeli!');
+          }
+        }
+      } else {
+        state.streak = 0;
+        state.xp += 3;
+        state.missed[q.id] = {
+          wrongCount: (state.missed[q.id]?.wrongCount || 0) + 1,
+          correctStreak: 0
+        };
+      }
+
+      session.results.push({ q, chosenIdx, isCorrect });
+      saveState();
+      updateHeader();
+
+      const fb = document.getElementById('q-feedback');
+      fb.classList.remove('hidden');
+      fb.className = `rounded-2xl border p-5 space-y-3 ${isCorrect ? 'bg-emerald-950/35 border-emerald-500/40' : 'bg-rose-950/35 border-rose-500/40'}`;
+      const status = document.getElementById('q-feedback-status');
+      status.className = `font-bold text-base ${isCorrect ? 'text-emerald-300' : 'text-rose-300'}`;
+      status.textContent = isCorrect ? '✓ Răspuns corect!' : '✕ Răspuns greșit — adăugat la Revizuire Greșeli';
+
+      document.getElementById('q-rationale').textContent = q.rationale;
+      document.getElementById('q-trap-text').textContent = q.trap;
+      document.getElementById('q-open-annex-btn').onclick = () => openAnnexModal(q.annexId);
+
+      document.getElementById('q-score-live').textContent = `Scor curent: ${session.score} / ${session.index + 1}`;
+      document.getElementById('q-next-btn').disabled = false;
+    }
+
+    function finishQuiz() {
+      if (session?.timerId) clearInterval(session.timerId);
+      document.getElementById('quiz-runner').classList.add('hidden');
+      document.getElementById('quiz-summary').classList.remove('hidden');
+
+      const total = session.questions.length;
+      const pct = total > 0 ? Math.round((session.score / total) * 100) : 0;
+      document.getElementById('sum-pct').textContent = `${pct}%`;
+      document.getElementById('sum-sub').textContent = `Ai răspuns corect la ${session.score} din ${total} întrebări.`;
+
+      const wrongIds = session.results.filter(r => !r.isCorrect).map(r => r.q.id);
+      const retryBtn = document.getElementById('sum-retry-missed-btn');
+      retryBtn.classList.toggle('hidden', wrongIds.length === 0);
+      retryBtn.onclick = () => {
+        const subset = shuffle(QUESTIONS.filter(q => wrongIds.includes(q.id))).map(randomizeQuestionOptions);
+        session = { questions: subset, index: 0, score: 0, results: [], timerSec: 0, timerId: null };
+        document.getElementById('quiz-summary').classList.add('hidden');
+        document.getElementById('quiz-runner').classList.remove('hidden');
+        document.getElementById('q-timer-box').classList.add('hidden');
+        renderQuestion();
+      };
+
+      const map = {};
+      session.results.forEach(r => {
+        if (!map[r.q.annexId]) map[r.q.annexId] = { total: 0, correct: 0 };
+        map[r.q.annexId].total += 1;
+        if (r.isCorrect) map[r.q.annexId].correct += 1;
+      });
+      const bd = document.getElementById('sum-breakdown');
+      bd.innerHTML = '';
+      Object.entries(map).forEach(([annId, st]) => {
+        const ann = ANNEXES.find(a => a.id === Number(annId));
+        const p = Math.round((st.correct / st.total) * 100);
+        const card = document.createElement('div');
+        card.className = 'rounded-xl bg-slate-950 border border-slate-800 p-3.5 flex items-center justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="text-xs font-mono font-bold text-sky-300">${ann.code}</div>
+            <div class="text-xs text-slate-400 truncate max-w-[180px]">${ann.titleRo}</div>
+          </div>
+          <div class="text-right font-mono">
+            <div class="text-sm font-bold ${p >= 75 ? 'text-emerald-400' : 'text-amber-400'}">${p}%</div>
+            <div class="text-[11px] text-slate-500">${st.correct}/${st.total}</div>
+          </div>
+        `;
+        bd.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 6. ANNEXES STUDY DECK & MODAL
+    // =========================================================================
+    function renderAnnexes() {
+      const query = (document.getElementById('annex-search').value || '').trim().toLowerCase();
+      const grid = document.getElementById('annexes-grid');
+      grid.innerHTML = '';
+
+      const filtered = ANNEXES.filter(a => {
+        const hay = `${a.id} ${a.code} ${a.titleEn} ${a.titleRo} ${a.focus} ${a.mnemonic} ${a.rules.join(' ')}`.toLowerCase();
+        return hay.includes(query);
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400">Nicio anexă nu corespunde căutării.</div>';
+        return;
+      }
+
+      filtered.forEach(a => {
+        const st = state.annexStats[a.id] || { answered: 0, correct: 0 };
+        const acc = st.answered > 0 ? Math.round((st.correct / st.answered) * 100) : null;
+        const isWeak = getWeakAnnexIds().includes(a.id);
+        const isFlipped = flippedCards.has(a.id);
+
+        const wrap = document.createElement('div');
+        wrap.className = 'perspective-1000 min-h-[260px]';
+
+        if (!flashcardMode) {
+          wrap.innerHTML = `
+            <div class="h-full rounded-2xl bg-slate-900/90 border ${isWeak ? 'border-rose-500/50 ring-1 ring-rose-500/20' : 'border-slate-800'} hover:border-sky-500/40 p-5 flex flex-col justify-between gap-4 transition">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono text-xs font-bold">${a.code}</span>
+                    ${isWeak ? '<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 font-mono text-[10px] font-bold">PUNCT SLAB</span>' : ''}
+                  </div>
+                  <span class="text-xs font-mono ${acc !== null ? (acc >= 75 ? 'text-emerald-400' : 'text-amber-400') : 'text-slate-500'}">
+                    ${acc !== null ? `${acc}% acuratețe` : 'Neîncercat'}
+                  </span>
+                </div>
+                <div>
+                  <h3 class="text-base font-bold text-white">${a.titleRo}</h3>
+                  <p class="text-xs text-slate-400 font-mono">${a.titleEn}</p>
+                </div>
+                <p class="text-sm text-slate-300 leading-relaxed">${a.focus}</p>
+                <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-xs text-amber-200">
+                  <span class="font-mono font-bold text-amber-300">Mnemonic:</span> ${a.mnemonic}
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-2 border-t border-slate-800/80">
+                <button type="button" data-modal-annex="${a.id}" class="flex-1 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition">Detalii &amp; Reguli</button>
+                <button type="button" data-quiz-annex="${a.id}" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs font-bold text-amber-300 transition">Testează-te →</button>
+              </div>
+            </div>
+          `;
+        } else {
+          wrap.innerHTML = `
+            <div class="relative h-full min-h-[260px] preserve-3d transition-transform duration-500 cursor-pointer ${isFlipped ? 'rotate-y-180' : ''}" data-flip-id="${a.id}">
+              <div class="backface-hidden rounded-2xl bg-slate-900 border border-sky-500/40 p-6 flex flex-col items-center justify-center text-center gap-2 h-full">
+                <span class="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 font-mono text-xs font-bold">${a.code}</span>
+                <h3 class="text-xl font-extrabold text-white">${a.titleEn}</h3>
+                <p class="text-xs text-slate-400">Apasă pentru a întoarce cardul</p>
+              </div>
+              <div class="backface-hidden rotate-y-180 rounded-2xl bg-slate-950 border border-amber-500/40 p-5 flex flex-col justify-between h-full">
+                <div class="space-y-2">
+                  <div class="text-xs font-mono text-amber-300 font-bold">${a.code} — ${a.titleRo}</div>
+                  <p class="text-xs text-slate-200 leading-relaxed">${a.focus}</p>
+                  <p class="text-xs text-amber-200/90 italic">${a.mnemonic}</p>
+                </div>
+                <button type="button" data-quiz-annex="${a.id}" class="mt-3 w-full py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Testează-te →</button>
+              </div>
+            </div>
+          `;
+        }
+
+        grid.appendChild(wrap);
+      });
+
+      grid.querySelectorAll('[data-modal-annex]').forEach(b =>
+        b.addEventListener('click', e => { e.stopPropagation(); openAnnexModal(Number(b.dataset.modalAnnex)); })
+      );
+      grid.querySelectorAll('[data-quiz-annex]').forEach(b =>
+        b.addEventListener('click', e => { e.stopPropagation(); startQuizForAnnex(Number(b.dataset.quizAnnex)); })
+      );
+      grid.querySelectorAll('[data-flip-id]').forEach(card =>
+        card.addEventListener('click', () => {
+          const id = Number(card.dataset.flipId);
+          if (flippedCards.has(id)) flippedCards.delete(id); else flippedCards.add(id);
+          renderAnnexes();
+        })
+      );
+    }
+
+    function openAnnexModal(annexId) {
+      const a = ANNEXES.find(x => x.id === annexId);
+      if (!a) return;
+      modalAnnexId = annexId;
+      document.getElementById('modal-annex-num').textContent = a.code.toUpperCase();
+      document.getElementById('modal-annex-title').textContent = a.titleEn;
+      document.getElementById('modal-annex-ro').textContent = a.titleRo;
+      document.getElementById('modal-annex-focus').textContent = a.focus;
+      document.getElementById('modal-annex-mnemonic').textContent = a.mnemonic;
+      const ul = document.getElementById('modal-annex-rules');
+      ul.innerHTML = '';
+      a.rules.forEach(r => {
+        const li = document.createElement('li');
+        li.textContent = r;
+        ul.appendChild(li);
+      });
+      document.getElementById('annex-modal').classList.remove('hidden');
+    }
+
+    function startQuizForAnnex(annexId) {
+      document.getElementById('annex-modal').classList.add('hidden');
+      quizConfig.reviewOnly = false;
+      quizConfig.annexId = String(annexId);
+      document.getElementById('quiz-annex-select').value = String(annexId);
+      updateAvailableQuestionsCount();
+      switchTab('quiz');
+      startQuiz();
+    }
+
+    // =========================================================================
+    // 7. REVIZUIRE GREȘELI
+    // =========================================================================
+    function renderReview() {
+      const list = document.getElementById('review-list');
+      list.innerHTML = '';
+      const entries = Object.entries(state.missed);
+
+      if (entries.length === 0) {
+        list.innerHTML = `
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-10 text-center space-y-2">
+            <div class="text-3xl">✈️</div>
+            <h3 class="text-lg font-bold text-white">Nicio greșeală activă!</h3>
+            <p class="text-sm text-slate-400">Continuă să exersezi în Quiz Mode — întrebările greșite vor apărea automat aici.</p>
+          </div>
+        `;
+        return;
+      }
+
+      entries.forEach(([qId, meta]) => {
+        const q = QUESTIONS.find(x => x.id === qId);
+        if (!q) return;
+        const ann = ANNEXES.find(a => a.id === q.annexId);
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-slate-900/90 border border-rose-500/30 p-5 space-y-2.5';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-300 font-mono text-xs font-bold">${ann.code}</span>
+            <span class="text-xs font-mono text-slate-400">Greșeli: ${meta.wrongCount} • Corecte consecutive: ${meta.correctStreak}/2</span>
+          </div>
+          <p class="text-base font-bold text-white">${q.question}</p>
+          <p class="text-sm text-emerald-300"><span class="font-mono text-xs uppercase text-slate-400">Răspuns corect:</span> ${q.options[q.correct]}</p>
+          <p class="text-xs text-slate-300 leading-relaxed">${q.rationale}</p>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 8. EVENT BINDINGS & INIT
+    // =========================================================================
+    function populateAnnexSelect() {
+      const sel = document.getElementById('quiz-annex-select');
+      if (!sel) return;
+      sel.innerHTML = '<option value="ALL">Toate anexele (Recomandat)</option>';
+      ANNEXES.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = String(a.id);
+        opt.textContent = `${a.code} — ${a.titleRo} (${a.titleEn})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = `tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap ${
+          isActive
+            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
+            : 'bg-slate-900/70 text-slate-300 hover:text-white border border-slate-800'
+        }`;
+      });
+      document.getElementById('view-quiz').classList.toggle('hidden', tab !== 'quiz');
+      document.getElementById('view-annexes').classList.toggle('hidden', tab !== 'annexes');
+      document.getElementById('view-review').classList.toggle('hidden', tab !== 'review');
+      if (tab === 'annexes') renderAnnexes();
+      if (tab === 'review') renderReview();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.tab-btn').forEach(btn =>
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab))
+      );
+
+      document.querySelectorAll('.count-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          quizConfig.count = btn.dataset.count === 'ALL' ? 'ALL' : Number(btn.dataset.count);
+          document.querySelectorAll('.count-btn').forEach(b => {
+            const active = b === btn;
+            b.className = `count-btn py-2.5 rounded-xl text-sm font-mono font-semibold border ${
+              active
+                ? 'border-amber-500 bg-amber-500/20 text-amber-300'
+                : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-400'
+            }`;
+          });
+        });
+      });
+
+      document.getElementById('toggle-exam-mode').addEventListener('change', e => {
+        quizConfig.examMode = e.target.checked;
+      });
+
+      document.getElementById('toggle-hints').addEventListener('change', e => {
+        quizConfig.hints = e.target.checked;
+      });
+
+      document.getElementById('start-quiz-btn').addEventListener('click', startQuiz);
+
+      document.getElementById('q-hint-btn').addEventListener('click', () => {
+        document.getElementById('q-hint-box').classList.toggle('hidden');
+      });
+
+      document.getElementById('q-next-btn').addEventListener('click', () => {
+        if (!session) return;
+        if (session.index + 1 >= session.questions.length) {
+          finishQuiz();
+        } else {
+          session.index += 1;
+          renderQuestion();
+        }
+      });
+
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+      document.getElementById('reset-progress-btn').addEventListener('click', () => {
+        const box = document.getElementById('toast-container');
+        const confirmEl = document.createElement('div');
+        confirmEl.className = 'pointer-events-auto bg-slate-900 border border-rose-500/60 rounded-xl p-4 shadow-2xl text-xs sm:text-sm space-y-2.5 max-w-xs';
+        confirmEl.innerHTML = `
+          <p class="font-semibold text-white">Resetezi tot progresul salvat?</p>
+          <div class="flex justify-end gap-2">
+            <button id="cancel-reset" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300">Anulează</button>
+            <button id="confirm-reset" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">Da, resetează</button>
+          </div>
+        `;
+        box.appendChild(confirmEl);
+        confirmEl.querySelector('#cancel-reset').onclick = () => confirmEl.remove();
+        confirmEl.querySelector('#confirm-reset').onclick = () => {
+          state = defaultState();
+          saveState();
+          applyTheme();
+          updateHeader();
+          updateAvailableQuestionsCount();
+          renderAnnexes();
+          renderReview();
+          confirmEl.remove();
+          showToast('Progresul a fost resetat.');
+        };
+      });
+
+      document.getElementById('quiz-annex-select').addEventListener('change', e => {
+        quizConfig.reviewOnly = false;
+        quizConfig.weakOnly = false;
+        quizConfig.annexId = e.target.value;
+        updateAvailableQuestionsCount();
+      });
+
+      document.getElementById('quiz-drill-mode').addEventListener('change', e => {
+        quizConfig.reviewOnly = false;
+        quizConfig.drillMode = e.target.value;
+        updateAvailableQuestionsCount();
+      });
+
+      document.getElementById('clear-quiz-filter').addEventListener('click', () => {
+        quizConfig.reviewOnly = false;
+        quizConfig.weakOnly = false;
+        quizConfig.annexId = 'ALL';
+        document.getElementById('quiz-annex-select').value = 'ALL';
+        updateAvailableQuestionsCount();
+      });
+
+      document.getElementById('weak-annexes-btn').addEventListener('click', () => {
+        quizConfig.reviewOnly = false;
+        quizConfig.weakOnly = true;
+        quizConfig.annexId = 'ALL';
+        document.getElementById('quiz-annex-select').value = 'ALL';
+        updateAvailableQuestionsCount();
+        startQuiz();
+      });
+
+      // Keyboard shortcuts: 1-4 for options, Enter/Space for next question
+      document.addEventListener('keydown', e => {
+        if (activeTab !== 'quiz') return;
+        const runnerVisible = !document.getElementById('quiz-runner').classList.contains('hidden');
+        if (!runnerVisible) return;
+
+        if (['1', '2', '3', '4'].includes(e.key)) {
+          const idx = Number(e.key) - 1;
+          const opts = document.querySelectorAll('#q-options button');
+          if (opts[idx] && !opts[idx].disabled) {
+            opts[idx].click();
+          }
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          const nextBtn = document.getElementById('q-next-btn');
+          if (nextBtn && !nextBtn.disabled) {
+            e.preventDefault();
+            nextBtn.click();
+          }
+        }
+      });
+
+      document.getElementById('abort-quiz-btn').addEventListener('click', () => {
+        if (session?.timerId) clearInterval(session.timerId);
+        document.getElementById('quiz-runner').classList.add('hidden');
+        document.getElementById('quiz-setup').classList.remove('hidden');
+      });
+
+      document.getElementById('sum-new-quiz-btn').addEventListener('click', () => {
+        document.getElementById('quiz-summary').classList.add('hidden');
+        document.getElementById('quiz-setup').classList.remove('hidden');
+      });
+
+      document.getElementById('annex-search').addEventListener('input', renderAnnexes);
+      document.getElementById('toggle-flashcard-mode').addEventListener('click', e => {
+        flashcardMode = !flashcardMode;
+        flippedCards.clear();
+        e.target.textContent = `🃏 Mod Flashcard: ${flashcardMode ? 'ON' : 'OFF'}`;
+        renderAnnexes();
+      });
+
+      document.getElementById('close-modal-btn').addEventListener('click', () => document.getElementById('annex-modal').classList.add('hidden'));
+      document.getElementById('modal-quiz-btn').addEventListener('click', () => {
+        if (modalAnnexId) startQuizForAnnex(modalAnnexId);
+      });
+
+      document.getElementById('start-review-drill-btn').addEventListener('click', () => {
+        quizConfig.reviewOnly = true;
+        quizConfig.weakOnly = false;
+        updateAvailableQuestionsCount();
+        switchTab('quiz');
+        startQuiz();
+      });
+    }
+
+    // Boot
+    populateAnnexSelect();
+    applyTheme();
+    bindEvents();
+    updateHeader();
+    updateAvailableQuestionsCount();
+  </script>
+</body>
+</html>
